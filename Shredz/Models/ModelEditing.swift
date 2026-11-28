@@ -45,6 +45,7 @@ extension WorkoutDay {
             targetSets: draft.targetSets,
             targetReps: draft.targetReps,
             weight: draft.weight,
+            setWeights: draft.setWeights,
             unit: draft.unit,
             position: orderedExercises.count
         )
@@ -96,14 +97,54 @@ extension Exercise {
         name = draft.name
         targetSets = draft.targetSets
         targetReps = draft.targetReps
-        weight = draft.weight
         unit = draft.unit
         completedSets = min(max(completedSets, 0), draft.targetSets)
+        setLoads(Exercise.normalizedLoads(draft.setWeights, fallback: draft.weight, sets: draft.targetSets))
     }
 
-    func setWeight(_ newWeight: Double) {
+    /// The set the lifter is on now (1-based), or the last set once all are done.
+    var currentSetNumber: Int {
+        min(completedSets + 1, max(targetSets, 1))
+    }
+
+    /// Load for a 1-based set. Sets beyond the stored list reuse the last stored load.
+    func weight(forSet setNumber: Int) -> Double {
+        guard let last = setWeights.last else { return weight }
+        let index = setNumber - 1
+        return setWeights.indices.contains(index) ? setWeights[index] : last
+    }
+
+    /// One load per target set.
+    var loadsPerSet: [Double] {
+        (1...max(targetSets, 1)).map { weight(forSet: $0) }
+    }
+
+    var hasVaryingWeights: Bool {
+        Set(loadsPerSet).count > 1
+    }
+
+    func setWeight(_ newWeight: Double, forSet setNumber: Int) {
         guard newWeight.isFinite else { return }
-        weight = max(0, newWeight)
+        var loads = loadsPerSet
+        let index = setNumber - 1
+        guard loads.indices.contains(index) else { return }
+        loads[index] = max(0, newWeight)
+        setLoads(loads)
+    }
+
+    /// Stores loads compactly: uniform loads collapse into `weight` with no per-set list.
+    func setLoads(_ loads: [Double]) {
+        let first = loads.first ?? 0
+        weight = first
+        setWeights = loads.allSatisfy({ $0 == first }) ? [] : loads
+    }
+
+    /// Pads or trims `loads` to `sets` entries, repeating the last load (or `fallback`) for new sets.
+    static func normalizedLoads(_ loads: [Double], fallback: Double, sets: Int) -> [Double] {
+        let clean = loads.map { $0.isFinite ? max(0, $0) : 0 }
+        let count = max(sets, 1)
+        guard let last = clean.last else { return Array(repeating: max(0, fallback), count: count) }
+        return Array(clean.prefix(count)) + Array(repeating: last, count: max(0, count - clean.count))
     }
 }
 

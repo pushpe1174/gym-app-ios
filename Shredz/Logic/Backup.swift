@@ -44,14 +44,25 @@ struct BackupExercise: Codable, Equatable {
     var targetSets: Int
     var targetReps: String
     var weight: Double
+    /// Per-set loads; nil or empty when every set uses `weight`. Older backups omit it.
+    var setWeights: [Double]?
     var unit: WeightUnit
     var completedSets: Int
 
-    init(name: String, targetSets: Int, targetReps: String, weight: Double, unit: WeightUnit, completedSets: Int) {
+    init(
+        name: String,
+        targetSets: Int,
+        targetReps: String,
+        weight: Double,
+        setWeights: [Double]? = nil,
+        unit: WeightUnit,
+        completedSets: Int
+    ) {
         self.name = name
         self.targetSets = targetSets
         self.targetReps = targetReps
         self.weight = weight
+        self.setWeights = setWeights
         self.unit = unit
         self.completedSets = completedSets
     }
@@ -62,6 +73,7 @@ struct BackupExercise: Codable, Equatable {
         targetSets = try container.decode(Int.self, forKey: .targetSets)
         targetReps = try container.decodeIfPresent(String.self, forKey: .targetReps) ?? ""
         weight = try container.decodeIfPresent(Double.self, forKey: .weight) ?? 0
+        setWeights = try container.decodeIfPresent([Double].self, forKey: .setWeights)
         let rawUnit = try container.decodeIfPresent(String.self, forKey: .unit) ?? WeightUnit.kg.rawValue
         unit = WeightUnit(rawValue: rawUnit.uppercased()) ?? .kg
         completedSets = try container.decodeIfPresent(Int.self, forKey: .completedSets) ?? 0
@@ -116,6 +128,7 @@ enum Backup {
                                     targetSets: exercise.targetSets,
                                     targetReps: exercise.targetReps,
                                     weight: exercise.weight,
+                                    setWeights: exercise.setWeights.isEmpty ? nil : exercise.setWeights,
                                     unit: exercise.unit,
                                     completedSets: exercise.completedSets
                                 )
@@ -193,6 +206,9 @@ enum Backup {
                     if !exercise.weight.isFinite || exercise.weight < 0 {
                         throw BackupError.invalid("Exercise '\(exercise.name)' has an invalid weight.")
                     }
+                    if let setWeights = exercise.setWeights, setWeights.contains(where: { !$0.isFinite || $0 < 0 }) {
+                        throw BackupError.invalid("Exercise '\(exercise.name)' has an invalid set weight.")
+                    }
                 }
             }
         }
@@ -236,6 +252,7 @@ enum Backup {
                             targetSets: backupExercise.targetSets,
                             targetReps: backupExercise.targetReps.trimmed,
                             weight: backupExercise.weight,
+                            setWeights: backupExercise.setWeights ?? [],
                             unit: backupExercise.unit,
                             completedSets: backupExercise.completedSets,
                             position: position

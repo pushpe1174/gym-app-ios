@@ -243,7 +243,7 @@ private struct ExerciseList: View {
                             targetSets: exercise.targetSets,
                             targetReps: exercise.targetReps
                         ),
-                        weight: exercise.weight,
+                        loads: exercise.loadsPerSet,
                         unit: exercise.unit,
                         onTap: { onEdit(exercise) }
                     )
@@ -288,7 +288,7 @@ private struct ExerciseList: View {
 private struct ExerciseRow: View {
     let name: String
     let subtitle: String
-    let weight: Double
+    let loads: [Double]
     let unit: WeightUnit
     let onTap: () -> Void
 
@@ -310,8 +310,20 @@ private struct ExerciseRow: View {
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                WeightText(value: weight, unit: unit)
+                if let lightest = loads.min(), let heaviest = loads.max(), lightest != heaviest {
+                    // Varying loads show as a range, e.g. "5–10 kg".
+                    Text("\(WorkoutLogic.formatWeight(lightest))–\(WorkoutLogic.formatWeight(heaviest)) \(unit.label)")
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(GymColor.textPrimary)
+                        .lineLimit(1)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                } else {
+                    WeightText(value: loads.first ?? 0, unit: unit)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
             }
+            .animation(Motion.fade, value: loads)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(minHeight: 62)

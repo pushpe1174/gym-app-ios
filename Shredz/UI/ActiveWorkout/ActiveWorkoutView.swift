@@ -185,7 +185,7 @@ private struct ActiveWorkoutContent: View {
                 session.toggleSet(setNumber, of: exercise, in: day)
             },
             setWeight: { weight, exercise in
-                exercise.setWeight(weight)
+                exercise.setWeight(weight, forSet: exercise.currentSetNumber)
                 context.saveChanges()
             },
             toggleRestTimer: { session.toggleRestTimer(in: day) },

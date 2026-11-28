@@ -16,6 +16,8 @@ struct CurrentExerciseCard: View {
     let rest: RestDisplay
     let actions: WorkoutQueue.Actions
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 8) {
@@ -41,17 +43,27 @@ struct CurrentExerciseCard: View {
                 .padding(.trailing, -10)
             }
 
+            let setNumber = exercise.currentSetNumber
             HStack {
-                Text("Working load")
+                Text("Set \(setNumber) load")
                     .font(.subheadline)
                     .foregroundStyle(GymColor.textSecondary)
+                    .contentTransition(.numericText())
                 Spacer(minLength: 8)
-                WeightStepper(weight: exercise.weight, unit: exercise.unit) { newWeight in
+                WeightStepper(weight: exercise.weight(forSet: setNumber), unit: exercise.unit) { newWeight in
                     actions.setWeight(newWeight, exercise)
                 }
             }
+            // Rolls the label and load digits over when the lifter moves on to the next set.
+            .animation(Motion.spring(Motion.snappy, reduceMotion: reduceMotion), value: setNumber)
 
-            SetGrid(completedSets: exercise.completedSets, targetSets: exercise.targetSets) { setNumber in
+            SetGrid(
+                completedSets: exercise.completedSets,
+                targetSets: exercise.targetSets,
+                // Only label boxes with their load when the load changes between sets.
+                loads: exercise.hasVaryingWeights ? exercise.loadsPerSet : nil,
+                currentSet: setNumber
+            ) { setNumber in
                 actions.toggleSet(setNumber, exercise)
             }
 
@@ -68,7 +80,11 @@ struct CurrentExerciseCard: View {
 private struct SetGrid: View {
     let completedSets: Int
     let targetSets: Int
+    let loads: [Double]?
+    let currentSet: Int
     let onTap: (Int) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Sets stretch across the card, wrapping after five so boxes stay a comfortable size.
     private var columns: [GridItem] {
@@ -78,11 +94,30 @@ private struct SetGrid: View {
     var body: some View {
         LazyVGrid(columns: columns, spacing: 8) {
             ForEach(1...max(targetSets, 1), id: \.self) { setNumber in
-                SetBox(setNumber: setNumber, isChecked: setNumber <= completedSets) {
-                    onTap(setNumber)
+                VStack(spacing: 4) {
+                    SetBox(setNumber: setNumber, isChecked: setNumber <= completedSets) {
+                        onTap(setNumber)
+                    }
+                    if let loads, loads.indices.contains(setNumber - 1) {
+                        let load = loads[setNumber - 1]
+                        let isCurrent = setNumber == currentSet && completedSets < targetSets
+                        Text(WorkoutLogic.formatWeight(load))
+                            .font(.caption2.weight(isCurrent ? .bold : .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(isCurrent ? GymColor.accentText : GymColor.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .scaleEffect(isCurrent && !reduceMotion ? 1.12 : 1)
+                            .contentTransition(.numericText(value: load))
+                            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                            .accessibilityHidden(true)
+                    }
                 }
             }
         }
+        // Highlights the next set's load and animates labels appearing when loads start to differ.
+        .animation(Motion.spring(Motion.bouncy, reduceMotion: reduceMotion), value: currentSet)
+        .animation(Motion.spring(Motion.snappy, reduceMotion: reduceMotion), value: loads)
     }
 }
 

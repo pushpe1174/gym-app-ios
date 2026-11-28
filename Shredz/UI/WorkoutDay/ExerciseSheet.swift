@@ -8,12 +8,15 @@ struct ExerciseSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ExerciseDraft
     @State private var weightText: String
+    @State private var setWeightTexts: [String]
     @State private var nameTouched = false
     @State private var repsTouched = false
     @FocusState private var focusedField: Field?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Field: Hashable {
         case name, minReps, maxReps, weight
+        case setWeight(Int)
     }
 
     init(dayName: String, exercise: Exercise?, onSave: @escaping (ExerciseDraft.Output) -> Void) {
@@ -27,18 +30,52 @@ struct ExerciseSheet: View {
             draft = ExerciseDraft()
         }
         _draft = State(initialValue: draft)
-        _weightText = State(initialValue: draft.weight == 0 ? "" : WorkoutLogic.formatWeight(draft.weight))
+        _weightText = State(initialValue: Self.text(for: draft.weight))
+        _setWeightTexts = State(initialValue: draft.variesBySet ? draft.setWeights.map { Self.text(for: $0) } : [])
+    }
+
+    private static func text(for weight: Double) -> String {
+        weight == 0 ? "" : WorkoutLogic.formatWeight(weight)
+    }
+
+    private static func parse(_ text: String) -> Double? {
+        text.trimmed.isEmpty ? 0 : WorkoutLogic.parseWeight(text)
     }
 
     private var parsedWeight: Double? {
-        weightText.trimmed.isEmpty ? 0 : WorkoutLogic.parseWeight(weightText)
+        Self.parse(weightText)
+    }
+
+    /// Per-set loads, or nil if any field is invalid.
+    private var parsedSetWeights: [Double]? {
+        let values = setWeightTexts.map { Self.parse($0) }
+        return values.contains(nil) ? nil : values.compactMap { $0 }
+    }
+
+    private var hasWeightError: Bool {
+        draft.variesBySet ? parsedSetWeights == nil : parsedWeight == nil
     }
 
     private var output: ExerciseDraft.Output? {
-        guard let parsedWeight else { return nil }
         var candidate = draft
-        candidate.weight = parsedWeight
+        if draft.variesBySet {
+            guard let parsedSetWeights else { return nil }
+            candidate.setWeights = parsedSetWeights
+        } else {
+            guard let parsedWeight else { return nil }
+            candidate.weight = parsedWeight
+        }
         return candidate.output
+    }
+
+    /// Keeps one text field per set, copying the last set's load into newly added sets.
+    private func resizeSetWeightTexts(to count: Int) {
+        let fill = setWeightTexts.last ?? weightText
+        if setWeightTexts.count > count {
+            setWeightTexts.removeLast(setWeightTexts.count - count)
+        } else if setWeightTexts.count < count {
+            setWeightTexts += Array(repeating: fill, count: count - setWeightTexts.count)
+        }
     }
 
     var body: some View {
@@ -58,7 +95,7 @@ struct ExerciseSheet: View {
                 }
 
                 Section {
-                    Stepper(value: $draft.sets, in: WorkoutLogic.minSets...WorkoutLogic.maxSets) {
+                    Stepper(value: $draft.sets.animation(Motion.spring(Motion.snappy, reduceMotion: reduceMotion)), in: WorkoutLogic.minSets...WorkoutLogic.maxSets) {
                         LabeledContent("Sets") {
                             Text("\(draft.sets)")
                                 .monospacedDigit()
@@ -84,25 +121,51 @@ struct ExerciseSheet: View {
                 .onChange(of: draft.maxReps) { repsTouched = true }
 
                 Section {
-                    HStack(spacing: 12) {
-                        TextField("0", text: $weightText)
-                            .keyboardType(.decimalPad)
-                            .focused($focusedField, equals: .weight)
-                            .monospacedDigit()
-                        Picker("Unit", selection: $draft.unit) {
-                            ForEach(WeightUnit.allCases) { unit in
-                                Text(unit.rawValue).tag(unit)
-                            }
+                    Picker("Unit", selection: $draft.unit) {
+                        ForEach(WeightUnit.allCases) { unit in
+                            Text(unit.rawValue).tag(unit)
                         }
-                        .pickerStyle(.segmented)
-                        .fixedSize()
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle(
+                        "Different weight each set",
+                        isOn: $draft.variesBySet.animation(Motion.spring(Motion.snappy, reduceMotion: reduceMotion))
+                    )
+                    .sensoryFeedback(.selection, trigger: draft.variesBySet)
+                    if draft.variesBySet {
+                        ForEach(setWeightTexts.indices, id: \.self) { index in
+                            LabeledContent("Set \(index + 1)") {
+                                SetWeightField(text: $setWeightTexts[index], unit: draft.unit)
+                                    .focused($focusedField, equals: .setWeight(index))
+                                    .accessibilityLabel("Set \(index + 1) weight")
+                            }
+                            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                        }
+                    } else {
+                        LabeledContent("All sets") {
+                            SetWeightField(text: $weightText, unit: draft.unit)
+                                .focused($focusedField, equals: .weight)
+                                .accessibilityLabel("Weight")
+                        }
+                        .transition(.opacity)
                     }
                 } header: {
                     Text("Working load")
                 } footer: {
-                    if parsedWeight == nil {
+                    if hasWeightError {
                         Text("Weight must be 0 or more").foregroundStyle(.red)
                     }
+                }
+                .onChange(of: draft.variesBySet) { _, varies in
+                    if varies {
+                        setWeightTexts = Array(repeating: weightText, count: draft.sets)
+                    } else {
+                        weightText = setWeightTexts.first ?? weightText
+                        setWeightTexts = []
+                    }
+                }
+                .onChange(of: draft.sets) { _, sets in
+                    if draft.variesBySet { resizeSetWeightTexts(to: sets) }
                 }
             }
             .navigationTitle(isEditing ? "Edit Exercise" : "New Exercise")
@@ -133,6 +196,28 @@ struct ExerciseSheet: View {
         guard let output else { return }
         onSave(output)
         dismiss()
+    }
+}
+
+private struct SetWeightField: View {
+    @Binding var text: String
+    let unit: WeightUnit
+
+    var body: some View {
+        HStack(spacing: 6) {
+            TextField("0", text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(width: 72)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 8)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Text(unit.label)
+                .foregroundStyle(.secondary)
+                .contentTransition(.interpolate)
+                .animation(Motion.fade, value: unit)
+        }
     }
 }
 

@@ -24,6 +24,8 @@ struct ExerciseDraft: Equatable {
         let targetSets: Int
         let targetReps: String
         let weight: Double
+        /// Per-set loads; empty when every set uses `weight`.
+        let setWeights: [Double]
         let unit: WeightUnit
     }
 
@@ -32,6 +34,8 @@ struct ExerciseDraft: Equatable {
     var minReps = defaultMinReps
     var maxReps = defaultMaxReps
     var weight = 0.0
+    var variesBySet = false
+    var setWeights: [Double] = []
     var unit = WeightUnit.kg
 
     init() {}
@@ -43,6 +47,8 @@ struct ExerciseDraft: Equatable {
         minReps = min
         maxReps = max
         weight = Swift.max(0, exercise.weight)
+        variesBySet = exercise.hasVaryingWeights
+        setWeights = Exercise.normalizedLoads(exercise.loadsPerSet, fallback: exercise.weight, sets: sets)
         unit = exercise.unit
     }
 
@@ -68,15 +74,18 @@ struct ExerciseDraft: Equatable {
             && repsError == nil
             && (WorkoutLogic.minSets...WorkoutLogic.maxSets).contains(sets)
             && weight.isFinite && weight >= 0
+            && (!variesBySet || setWeights.allSatisfy { $0.isFinite && $0 >= 0 })
     }
 
     var output: Output? {
         guard isValid, let min = Int(minReps), let max = Int(maxReps) else { return nil }
+        let loads = variesBySet ? Exercise.normalizedLoads(setWeights, fallback: weight, sets: sets) : []
         return Output(
             name: trimmedName,
             targetSets: sets,
             targetReps: min == max ? "\(min)" : "\(min)-\(max)",
-            weight: weight,
+            weight: loads.first ?? weight,
+            setWeights: loads,
             unit: unit
         )
     }

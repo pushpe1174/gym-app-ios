@@ -66,7 +66,10 @@ final class Exercise {
     var name: String
     var targetSets: Int
     var targetReps: String
+    /// Default load, and the load for set 1.
     var weight: Double
+    /// Optional per-set loads (index 0 = set 1). Empty means every set uses `weight`.
+    var setWeights: [Double] = []
     var unit: WeightUnit
     var completedSets: Int
     var position: Int
@@ -77,6 +80,7 @@ final class Exercise {
         targetSets: Int,
         targetReps: String,
         weight: Double,
+        setWeights: [Double] = [],
         unit: WeightUnit,
         completedSets: Int = 0,
         position: Int
@@ -89,6 +93,7 @@ final class Exercise {
         self.unit = unit
         self.completedSets = min(max(completedSets, 0), targetSets)
         self.position = position
+        setLoads(Exercise.normalizedLoads(setWeights, fallback: weight, sets: targetSets))
     }
 
     var progress: ExerciseProgress<UUID> {

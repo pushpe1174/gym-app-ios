@@ -120,7 +120,7 @@ enum WorkoutLiveActivity {
 
         var detail = ""
         if let exercise {
-            let weight = "\(WorkoutLogic.formatWeight(exercise.weight)) \(exercise.unit.label)"
+            let weight = "\(WorkoutLogic.formatWeight(exercise.weight(forSet: exercise.currentSetNumber))) \(exercise.unit.label)"
             let reps = exercise.targetReps.trimmingCharacters(in: .whitespaces)
             detail = reps.isEmpty ? weight : "\(weight) · \(reps) reps"
         }
