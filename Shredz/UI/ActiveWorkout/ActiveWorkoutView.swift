@@ -54,6 +54,8 @@ private struct ActiveWorkoutContent: View {
     @State private var exercisePendingDeletion: Exercise?
     @State private var isConfirmingDeletion = false
     @State private var restFinishedCount = 0
+    @State private var finishedSummary: WorkoutSummary?
+    @State private var showsStartOverlay = false
 
     var body: some View {
         let state = session.state
@@ -151,11 +153,41 @@ private struct ActiveWorkoutContent: View {
         .alert(endDialog.title, isPresented: $isShowingEndDialog, presenting: endDialog) { dialog in
             Button("Cancel", role: .cancel) {}
             Button(dialog.confirmTitle, role: dialog == .earlyEnd ? .destructive : nil) {
-                session.finish(day: day)
-                router.popToRoot()
+                if dialog == .earlyEnd {
+                    session.finish(day: day)
+                    router.popToRoot()
+                } else if let state = session.state {
+                    // Celebrate first; the session is cleared when the lifter taps Done.
+                    finishedSummary = WorkoutSummary(day: day, state: state)
+                }
             }
         } message: { dialog in
             Text(dialog.message)
+        }
+        .fullScreenCover(item: $finishedSummary) { summary in
+            WorkoutFinishedView(summary: summary) {
+                finishedSummary = nil
+                session.finish(day: day)
+                router.popToRoot()
+            }
+        }
+        .overlay {
+            if showsStartOverlay {
+                WorkoutStartOverlay(
+                    dayName: day.name,
+                    exerciseCount: exercises.count,
+                    totalSets: exercises.reduce(0) { $0 + $1.targetSets }
+                ) {
+                    withAnimation(Motion.fade) { showsStartOverlay = false }
+                }
+                .transition(.opacity.combined(with: .scale(scale: 1.08)))
+            }
+        }
+        .onAppear {
+            // Only greet a session that was just started, not one being returned to.
+            if let startedAt = state?.startedAt, Date.now.timeIntervalSince(startedAt) < 2 {
+                showsStartOverlay = true
+            }
         }
         .sheet(item: $editingExercise) { exercise in
             ExerciseSheet(dayName: day.name, exercise: exercise) { output in
