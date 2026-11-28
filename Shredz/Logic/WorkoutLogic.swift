@@ -188,7 +188,7 @@ enum EndWorkoutDialog: Identifiable, Equatable {
     var title: String {
         switch self {
         case .workoutComplete: "Workout complete"
-        case .earlyEnd: "End workout?"
+        case .earlyEnd: "Abandon workout?"
         case .finishDone: "Finish workout?"
         }
     }
@@ -196,8 +196,12 @@ enum EndWorkoutDialog: Identifiable, Equatable {
     var message: String {
         switch self {
         case .workoutComplete: "All sets are done. Finish and clear this day's ticked sets?"
-        case .earlyEnd: "Some sets aren't done. This ends your session and clears this day's ticked sets."
+        case .earlyEnd: "Stops now and clears every ticked set, the rest timer and the Live Activity."
         case .finishDone: "This ends your session and clears this day's ticked sets."
         }
+    }
+
+    var confirmTitle: String {
+        self == .earlyEnd ? "Abandon Workout" : "Finish Workout"
     }
 }

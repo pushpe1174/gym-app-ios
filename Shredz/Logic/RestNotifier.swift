@@ -19,7 +19,12 @@ enum RestNotifier {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [requestID])
 
-        guard let state, state.pausedAt == nil, let restEndsAt = state.restEndsAt else { return }
+        guard let state else {
+            // Workout ended: also clear any "Rest over" alert left in Notification Center.
+            center.removeDeliveredNotifications(withIdentifiers: [requestID])
+            return
+        }
+        guard state.pausedAt == nil, let restEndsAt = state.restEndsAt else { return }
         let interval = restEndsAt.timeIntervalSinceNow
         guard interval >= 1 else { return }
 

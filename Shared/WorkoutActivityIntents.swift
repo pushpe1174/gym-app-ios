@@ -15,6 +15,18 @@ nonisolated struct CompleteSetIntent: LiveActivityIntent {
     }
 }
 
+nonisolated struct FinishWorkoutIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Finish Workout"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        #if !WIDGET_EXTENSION
+        await WorkoutLiveActivity.finishWorkout()
+        #endif
+        return .result()
+    }
+}
+
 nonisolated struct SkipRestIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Skip Rest"
     static let isDiscoverable = false

@@ -93,7 +93,7 @@ private struct ActiveWorkoutContent: View {
                 } description: {
                     Text("This workout has no exercises left.")
                 } actions: {
-                    Button("Finish Workout") { showEndDialog(.earlyEnd) }
+                    Button("Finish Workout") { showEndDialog(.finishDone) }
                         .primaryActionStyle()
                 }
             }
@@ -114,8 +114,16 @@ private struct ActiveWorkoutContent: View {
                         router.push(.workoutDay(day.uuid))
                     }
                     Divider()
-                    Button("End Workout", systemImage: "flag.checkered", role: .destructive) {
-                        showEndDialog(isDayComplete ? .workoutComplete : .earlyEnd)
+                    // No destructive role here: its pink is unreadable on the orange header menu,
+                    // and the confirmation alert already marks Abandon as destructive.
+                    if isDayComplete {
+                        Button("Finish Workout", systemImage: "flag.checkered") {
+                            showEndDialog(.workoutComplete)
+                        }
+                    } else {
+                        Button("Abandon Workout", systemImage: "xmark.circle") {
+                            showEndDialog(.earlyEnd)
+                        }
                     }
                 }
                 .headerToolbarItem()
@@ -140,9 +148,9 @@ private struct ActiveWorkoutContent: View {
                 if endDialog == .workoutComplete { isShowingEndDialog = false }
             }
         ))
-        .alert(endDialog.title, isPresented: $isShowingEndDialog, presenting: endDialog) { _ in
+        .alert(endDialog.title, isPresented: $isShowingEndDialog, presenting: endDialog) { dialog in
             Button("Cancel", role: .cancel) {}
-            Button("Finish Workout") {
+            Button(dialog.confirmTitle, role: dialog == .earlyEnd ? .destructive : nil) {
                 session.finish(day: day)
                 router.popToRoot()
             }

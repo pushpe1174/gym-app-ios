@@ -65,6 +65,14 @@ enum WorkoutLiveActivity {
         session.toggleSet(exercise.completedSets + 1, of: exercise, in: day)
     }
 
+    /// Same as Finish Workout in the app: clears the day's ticked sets and ends the session,
+    /// which also ends this Live Activity.
+    static func finishWorkout() {
+        let session = AppEnvironment.session
+        guard let state = session.state else { return }
+        session.finish(day: fetchDay(state.dayID, in: AppEnvironment.modelContainer.mainContext))
+    }
+
     static func skipRest() {
         let session = AppEnvironment.session
         guard let state = session.state else { return }

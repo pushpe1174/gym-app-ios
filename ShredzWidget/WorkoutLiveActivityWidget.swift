@@ -139,7 +139,7 @@ private struct WorkoutDisplay {
         case .paused:
             return "Resume in the app to continue"
         case .complete:
-            return "All sets done. Finish in the app."
+            return "All sets done"
         }
     }
 }
@@ -175,7 +175,17 @@ private struct ActionButton: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .tint(.white)
-        case .paused, .complete:
+        case .complete:
+            Button(intent: FinishWorkoutIntent()) {
+                Label("Finish workout", systemImage: "flag.checkered")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(WidgetColor.accent)
+        case .paused:
             EmptyView()
         }
     }
@@ -287,5 +297,9 @@ private struct LockScreenView: View {
         phase: .resting, exerciseName: "Bench Press", setNumber: 3, targetSets: 4,
         detail: "60 kg · 8–12 reps", restEndsAt: .now.addingTimeInterval(84), restTotalSeconds: 120,
         nextUp: "Next: Tricep Pushdown"
+    )
+    WorkoutActivityAttributes.ContentState(
+        phase: .complete, exerciseName: "Tricep Pushdown", setNumber: 3, targetSets: 3,
+        detail: "32.5 kg · 10–12 reps", restEndsAt: nil, restTotalSeconds: 90, nextUp: nil
     )
 }
