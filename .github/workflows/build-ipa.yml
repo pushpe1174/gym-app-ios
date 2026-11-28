@@ -1,0 +1,69 @@
+# Builds an unsigned Shredz.ipa from `develop` and publishes it as the
+# `develop-latest` GitHub release. Sign and install it on your phone with
+# SideStore or AltStore (see README), which also re-sign it every 7 days.
+name: Build IPA
+
+on:
+  push:
+    branches: [develop]
+  # Weekly rebuild so a fresh IPA is always available. Note: GitHub only runs
+  # scheduled workflows from the default branch, so this file must also be on `main`.
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "27.2"
+
+      - name: Archive (unsigned)
+        run: |
+          xcodebuild archive \
+            -project Shredz.xcodeproj \
+            -scheme Shredz \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Shredz.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            -quiet
+
+      - name: Package IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/Shredz.xcarchive/Products/Applications/Shredz.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$GITHUB_WORKSPACE/Shredz.ipa" Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shredz-ipa
+          path: Shredz.ipa
+          retention-days: 30
+
+      - name: Publish develop-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete develop-latest --yes --cleanup-tag || true
+          gh release create develop-latest Shredz.ipa \
+            --target "$(git rev-parse HEAD)" \
+            --prerelease \
+            --title "Shredz (develop) $(date -u +%Y-%m-%d)" \
+            --notes "Unsigned build of develop at $(git rev-parse --short HEAD). Install with SideStore or AltStore."
