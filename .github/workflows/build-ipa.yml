@@ -1,4 +1,4 @@
-# Builds an unsigned GymTracker.ipa from `develop` and publishes it as the
+# Builds an unsigned Shredz.ipa from `develop` and publishes it as the
 # `develop-latest` GitHub release. Sign and install it on your phone with
 # SideStore or AltStore (see README), which also re-sign it every 7 days.
 name: Build IPA
@@ -34,11 +34,11 @@ jobs:
       - name: Archive (unsigned)
         run: |
           xcodebuild archive \
-            -project GymTracker.xcodeproj \
-            -scheme GymTracker \
+            -project Shredz.xcodeproj \
+            -scheme Shredz \
             -configuration Release \
             -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/GymTracker.xcarchive" \
+            -archivePath "$RUNNER_TEMP/Shredz.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -47,14 +47,14 @@ jobs:
       - name: Package IPA
         run: |
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
-          cp -R "$RUNNER_TEMP/GymTracker.xcarchive/Products/Applications/GymTracker.app" "$RUNNER_TEMP/ipa/Payload/"
+          cp -R "$RUNNER_TEMP/Shredz.xcarchive/Products/Applications/Shredz.app" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa"
-          zip -qry "$GITHUB_WORKSPACE/GymTracker.ipa" Payload
+          zip -qry "$GITHUB_WORKSPACE/Shredz.ipa" Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GymTracker-ipa
-          path: GymTracker.ipa
+          name: Shredz-ipa
+          path: Shredz.ipa
           retention-days: 30
 
       - name: Publish develop-latest release
@@ -62,8 +62,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete develop-latest --yes --cleanup-tag || true
-          gh release create develop-latest GymTracker.ipa \
+          gh release create develop-latest Shredz.ipa \
             --target "$(git rev-parse HEAD)" \
             --prerelease \
-            --title "GymTracker (develop) $(date -u +%Y-%m-%d)" \
+            --title "Shredz (develop) $(date -u +%Y-%m-%d)" \
             --notes "Unsigned build of develop at $(git rev-parse --short HEAD). Install with SideStore or AltStore."
